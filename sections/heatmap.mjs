@@ -2,6 +2,7 @@ import { setting } from "../lib/settings.mjs";
 import { addDays, eachDay, isoDay } from "../lib/store.mjs";
 import { color, MARGIN, PAD, RESET, THEME } from "../lib/term.mjs";
 import { createClaudeSource } from "../sources/claude.mjs";
+import { createCodexSource } from "../sources/codex.mjs";
 import { createGithubSource } from "../sources/github.mjs";
 
 const PALETTE = [THEME.empty, "#26334f", "#3b598d", "#5b88d6", "#a6c1f2"];
@@ -74,26 +75,30 @@ function limitLine(label, window, columns) {
 }
 
 function limitLines(limits, columns) {
-  const session = limits.session();
-  const weekly = limits.weekly();
-  if (!session && !weekly) {
+  const windows = limits.windows();
+  if (!windows.length) {
     const message = limits.error() ?? (limits.loading() ? "loading plan usage…" : null);
     return message ? ["", `${PAD}${color(THEME.muted)}${message}${RESET}`] : [];
   }
-  const lines = [""];
-  if (session) lines.push(limitLine("session", session, columns));
-  if (weekly) lines.push(limitLine("weekly", weekly, columns));
+  const lines = ["", ...windows.map((window) => limitLine(window.label, window, columns))];
+  const error = limits.error();
+  if (error) lines.push(`${PAD}${color(THEME.muted)}${error}${RESET}`);
   return lines;
 }
 
 export function createHeatmapSection({ view, save, onChange }) {
-  const sources = { github: createGithubSource(), claude: createClaudeSource() };
-  const order = Object.keys(sources);
+  const sources = { github: createGithubSource(), claude: createClaudeSource(), codex: createCodexSource() };
+  const tools = [sources.claude, sources.codex];
   let pointer = null;
   let toggleHit = null;
   let columns = (process.stdout.columns || 43) - 3;
 
-  const current = () => (view.sourcePicked && sources[view.source] ? view.source : sources[setting("heatmap.defaultSource")] ? setting("heatmap.defaultSource") : order[0]);
+  const order = () => Object.keys(sources).filter((id) => id === "github" || sources[id].available());
+  function current() {
+    const shown = order();
+    if (view.sourcePicked && shown.includes(view.source)) return view.source;
+    return shown.includes(setting("heatmap.defaultSource")) ? setting("heatmap.defaultSource") : "github";
+  }
   const source = () => sources[current()];
 
   function visibleRange() {
@@ -107,7 +112,7 @@ export function createHeatmapSection({ view, save, onChange }) {
   function sync(force = false) {
     const { start, end } = visibleRange();
     source().sync(start, end, onChange, { force });
-    if (source() !== sources.claude) sources.claude.limits.sync(onChange, { force });
+    for (const tool of tools) if (tool !== source()) tool.sync(start, end, onChange, { force });
   }
 
   function change(fn) {
@@ -118,11 +123,15 @@ export function createHeatmapSection({ view, save, onChange }) {
     sync();
   }
 
-  setInterval(() => sources.claude.limits.sync(onChange), LIMITS_TICK_MS);
+  setInterval(() => {
+    for (const tool of tools) if (tool.enabled()) tool.limits.sync(onChange);
+  }, LIMITS_TICK_MS);
 
   function switchSource() {
+    const shown = order();
+    if (shown.length < 2) return;
     change(() => {
-      view.source = order[(order.indexOf(current()) + 1) % order.length];
+      view.source = shown[(shown.indexOf(current()) + 1) % shown.length];
       view.sourcePicked = true;
     });
   }
@@ -169,8 +178,13 @@ export function createHeatmapSection({ view, save, onChange }) {
       const legend = PALETTE.map((hex) => `${color(hex)}${CELL}`).join("");
       const legendWidth = MARGIN + 9 + PALETTE.length * PITCH;
       const toggleColumn = Math.max(legendWidth + 2, columns - MARGIN - TOGGLE_LABEL.length);
-      lines.push(`${PAD}${color(THEME.muted)}no usage ${legend}${" ".repeat(toggleColumn - legendWidth)}${color(THEME.text)}t${color(THEME.muted)}${TOGGLE_LABEL.slice(1)}${RESET}`);
-      toggleHit = { row: lines.length - 1, from: toggleColumn + 1, to: toggleColumn + TOGGLE_LABEL.length };
+      if (order().length > 1) {
+        lines.push(`${PAD}${color(THEME.muted)}no usage ${legend}${" ".repeat(toggleColumn - legendWidth)}${color(THEME.text)}t${color(THEME.muted)}${TOGGLE_LABEL.slice(1)}${RESET}`);
+        toggleHit = { row: lines.length - 1, from: toggleColumn + 1, to: toggleColumn + TOGGLE_LABEL.length };
+      } else {
+        lines.push(`${PAD}${color(THEME.muted)}no usage ${legend}${RESET}`);
+        toggleHit = null;
+      }
       if (source().limits) lines.push(...limitLines(source().limits, columns));
       return lines;
     },

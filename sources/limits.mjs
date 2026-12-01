@@ -22,7 +22,7 @@ export function claudeConfigDir() {
   return path.join(os.homedir(), ".claude");
 }
 
-export const planLimitsEnabled = () => setting("claude.planLimits") === true;
+export const planLimitsEnabled = () => setting("claude.planLimits") === true && setting("usage.claude") === true;
 
 function credentialsFile() {
   return path.join(claudeConfigDir(), ".credentials.json");
@@ -96,6 +96,7 @@ export function createLimitsSource() {
   return {
     session: () => (planLimitsEnabled() ? cache.session : null),
     weekly: () => (planLimitsEnabled() ? cache.weekly : null),
+    windows: () => (planLimitsEnabled() ? [cache.session && { label: "session", ...cache.session }, cache.weekly && { label: "weekly", ...cache.weekly }].filter(Boolean) : []),
     error: () => (planLimitsEnabled() ? error : null),
     loading: () => planLimitsEnabled() && Boolean(pending) && !cache.fetchedAt,
     sync(onChange, { force = false } = {}) {

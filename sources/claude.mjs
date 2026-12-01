@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { setting } from "../lib/settings.mjs";
 import { isoDay, quartileLevels, readJson, writeJson } from "../lib/store.mjs";
 import { claudeConfigDir, createLimitsSource } from "./limits.mjs";
 
@@ -51,7 +52,7 @@ function listTranscripts(root) {
   }
 }
 
-function readCompleteLines(file, from, to) {
+export function readCompleteLines(file, from, to) {
   const fd = fs.openSync(file, "r");
   try {
     const buffer = Buffer.alloc(to - from);
@@ -90,6 +91,7 @@ export function createClaudeSource() {
   let levelOf = quartileLevels(Object.values(history.days));
   let scannedAt = 0;
   const limits = createLimitsSource();
+  const enabled = () => setting("usage.claude") === true;
 
   function scan() {
     const previous = readJson(SCAN_FILE, {});
@@ -128,7 +130,10 @@ export function createClaudeSource() {
     formatTotal: (total) => `$${total.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
     status: () => null,
     limits,
+    enabled,
+    available: () => enabled() && (Object.keys(history.days).length > 0 || limits.windows().length > 0),
     sync(start, end, onChange, { force = false } = {}) {
+      if (!enabled()) return;
       limits.sync(onChange, { force });
       if (!force && Date.now() - scannedAt < RESCAN_AFTER_MS) return;
       scannedAt = Date.now();
