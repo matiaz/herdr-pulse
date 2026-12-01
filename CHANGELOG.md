@@ -2,6 +2,13 @@
 
 Releases are tagged `vX.Y.Z`. Install a release with `herdr plugin install matiaz/herdr-pulse --ref vX.Y.Z`, or follow the default branch and update with `herdr plugin update matiaz.pulse`.
 
+## 0.4.0
+
+Added:
+
+- Codex usage. A **Codex** view joins GitHub and Claude Code: daily tokens from the Codex session logs, plus plan windows read from `codex app-server`. Each AI view appears only when Pulse finds usage for that tool.
+- Settings `usage.claude` and `usage.codex` to turn each AI view off, and `codex` as a `heatmap.defaultSource` value.
+
 ## 0.3.0
 
 Added:
