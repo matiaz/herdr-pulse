@@ -2,7 +2,7 @@
 
 Releases are tagged `vX.Y.Z`. Install a release with `herdr plugin install matiaz/herdr-pulse --ref vX.Y.Z`, or follow the default branch and update with `herdr plugin update matiaz.pulse`.
 
-## Unreleased
+## 0.5.0
 
 Added:
 
