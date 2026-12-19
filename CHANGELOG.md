@@ -2,6 +2,13 @@
 
 Releases are tagged `vX.Y.Z`. Install a release with `herdr plugin install matiaz/herdr-pulse --ref vX.Y.Z`, or follow the default branch and update with `herdr plugin update matiaz.pulse`.
 
+## Unreleased
+
+Added:
+
+- Pace. Under each Claude Code and Codex plan window, a **pace** row projects your usage at the reset and says what to do: red **slow** with when you would run out, green **on pace** (about 80–105% by the reset), yellow **speed up** (part of the window would go unused).
+- Setting `usage.pace` (default `true`) to hide the pace rows.
+
 ## 0.4.0
 
 Added:

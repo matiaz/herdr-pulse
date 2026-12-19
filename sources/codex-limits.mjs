@@ -41,6 +41,7 @@ export function parseCodexLimits(result) {
     windows.push({
       label: windowLabel(entry.windowDurationMins),
       percent: Math.max(0, Math.min(100, entry.usedPercent)),
+      windowMins: Number.isFinite(entry.windowDurationMins) && entry.windowDurationMins > 0 ? entry.windowDurationMins : null,
       resetsAt: Number.isFinite(entry.resetsAt) && entry.resetsAt > 0 ? new Date(entry.resetsAt * 1000).toISOString() : null,
     });
   }
@@ -51,7 +52,7 @@ function validWindows(list) {
   if (!Array.isArray(list)) return [];
   return list
     .filter((window) => typeof window?.label === "string" && window.label.length <= 12 && Number.isFinite(window.percent))
-    .map((window) => ({ label: window.label, percent: window.percent, resetsAt: typeof window.resetsAt === "string" ? window.resetsAt : null }))
+    .map((window) => ({ label: window.label, percent: window.percent, resetsAt: typeof window.resetsAt === "string" ? window.resetsAt : null, windowMins: Number.isFinite(window.windowMins) && window.windowMins > 0 ? window.windowMins : null }))
     .slice(0, MAX_WINDOWS);
 }
 

@@ -1,3 +1,4 @@
+import { paceOf, WINDOW_MS } from "../lib/pace.mjs";
 import { setting } from "../lib/settings.mjs";
 import { addDays, eachDay, isoDay } from "../lib/store.mjs";
 import { color, MARGIN, PAD, RESET, THEME } from "../lib/term.mjs";
@@ -63,15 +64,32 @@ function limitColor(percent) {
   return THEME.blue;
 }
 
-function limitLine(label, window, columns) {
+const PACE_COLORS = { over: THEME.red, on: THEME.green, under: THEME.yellow };
+
+function limitRow(window) {
   const expired = !window.resetsAt || new Date(window.resetsAt) <= Date.now();
   const percent = expired ? 0 : Math.max(0, Math.min(100, Math.round(window.percent)));
-  const reset = resetLabel(window.resetsAt);
-  const percentText = `${percent}%`.padStart(4);
-  const barWidth = Math.max(4, columns - MARGIN * 2 - LIMIT_LABEL_WIDTH - percentText.length - reset.length - 4);
-  const filled = Math.round((percent / 100) * barWidth);
-  const bar = `${color(limitColor(percent))}${LIMIT_BAR.repeat(filled)}${color(THEME.empty)}${LIMIT_BAR.repeat(barWidth - filled)}`;
-  return `${PAD}${color(THEME.muted)}${label.padEnd(LIMIT_LABEL_WIDTH)}${bar} ${color(THEME.text)}${percentText}  ${color(THEME.muted)}${reset}${RESET}`;
+  return { label: window.label, fill: percent, percentText: `${percent}%`, barColor: limitColor(percent), note: resetLabel(window.resetsAt), noteColor: THEME.muted };
+}
+
+function paceRow(window) {
+  const windowMs = window.windowMins ? window.windowMins * 60000 : WINDOW_MS[window.label];
+  const pace = paceOf(window.percent, window.resetsAt, windowMs);
+  if (!pace) return null;
+  const tint = PACE_COLORS[pace.status];
+  return { label: "  pace", fill: Math.min(100, pace.projected), percentText: `~${pace.projected}%`, barColor: tint, note: pace.text, noteColor: tint };
+}
+
+function rowLines(rows, columns) {
+  const labelWidth = Math.max(LIMIT_LABEL_WIDTH, ...rows.map((row) => row.label.length + 1));
+  const percentWidth = Math.max(4, ...rows.map((row) => row.percentText.length));
+  const noteWidth = Math.max(...rows.map((row) => row.note.length));
+  const barWidth = Math.max(4, columns - MARGIN * 2 - labelWidth - percentWidth - noteWidth - 4);
+  return rows.map((row) => {
+    const filled = Math.round((row.fill / 100) * barWidth);
+    const bar = `${color(row.barColor)}${LIMIT_BAR.repeat(filled)}${color(THEME.empty)}${LIMIT_BAR.repeat(barWidth - filled)}`;
+    return `${PAD}${color(THEME.muted)}${row.label.padEnd(labelWidth)}${bar} ${color(THEME.text)}${row.percentText.padStart(percentWidth)}  ${color(row.noteColor)}${row.note}${RESET}`;
+  });
 }
 
 function limitLines(limits, columns) {
@@ -80,7 +98,9 @@ function limitLines(limits, columns) {
     const message = limits.error() ?? (limits.loading() ? "loading plan usage…" : null);
     return message ? ["", `${PAD}${color(THEME.muted)}${message}${RESET}`] : [];
   }
-  const lines = ["", ...windows.map((window) => limitLine(window.label, window, columns))];
+  const showPace = setting("usage.pace");
+  const rows = windows.flatMap((window) => [limitRow(window), showPace ? paceRow(window) : null]).filter(Boolean);
+  const lines = ["", ...rowLines(rows, columns)];
   const error = limits.error();
   if (error) lines.push(`${PAD}${color(THEME.muted)}${error}${RESET}`);
   return lines;

@@ -128,11 +128,14 @@ The Claude Code view also shows how much of your plan you have used, under the l
 
 ```
 session ━━━━━━━━   8%  resets in 2h 38m
-weekly  ━━━━━━━━  13%  resets Wed 12:00
+  pace  ━━━━━━━━ ~33%  speed up
+weekly  ━━━━━━━━  64%  resets Wed 12:00
+  pace  ━━━━━━━━ ~74%  speed up
 ```
 
 - **session** is the current 5-hour usage window and when it resets.
 - **weekly** is the 7-day limit and when it resets, in your local time.
+- **pace**, under each window, projects your usage at the reset from the share used and the share of the window already gone (`used ÷ elapsed`). In the first quarter of a window the projection is pulled toward an even pace, so a burst in the first minutes doesn't swing it wildly. Red **slow · out 51m**: above 105% by the reset, with when you would hit the limit at this rate. Green **on pace**: 80–105%. Yellow **speed up**: under 80%, so part of the window would go unused, and unused usage is lost at the reset. The Codex view shows pace too. Set `usage.pace` to `false` to hide it.
 
 These are the same numbers Claude Code's `/usage` shows. They refresh every 2 minutes, whichever view is showing, so the [sidebar token](#sidebar-token-and-notifications) stays current; press `r` to refresh now. After a 401, 403 or 429 from Anthropic, Pulse waits 10 minutes before asking again. The bar turns yellow at 70% and red at 90%. This needs a Claude Pro or Max login in Claude Code. With an API key login there is no plan to measure, so Pulse shows a short note instead. Set `claude.planLimits` to `false` and Pulse never reads your Claude Code login token and shows no bars.
 
@@ -299,6 +302,7 @@ Settings live in `config.json` in Pulse's Herdr config folder, `~/.config/herdr/
 | `heatmap.defaultSource` | `github` | View shown until you pick one: `github`, `claude` or `codex`. A view with no usage falls back to `github`. After you pick, the dock remembers your choice. |
 | `usage.claude` | `true` | Show the Claude Code view when Claude Code usage is found. When `false`, Pulse stops reading transcripts and plan limits. |
 | `usage.codex` | `true` | Show the Codex view when Codex usage is found. When `false`, Pulse stops reading Codex logs and running `codex app-server`. |
+| `usage.pace` | `true` | Show a **pace** row under each Claude Code and Codex plan window. |
 | `notifications.prs` | `true` | Herdr notification when a pull request becomes ready to merge or its CI fails, and when Pulse starts a review or merges. |
 | `git.aiMessages` | `true` | Show **message** and let **create pr** write the title and description with your local `claude` CLI. When `false`, **create pr** uses `gh pr create --fill`. |
 | `claude.configDir` | `""` | Absolute path to the Claude Code config folder, used for transcripts and (outside macOS) credentials. Empty uses `$CLAUDE_CONFIG_DIR`, otherwise `~/.claude`. |
